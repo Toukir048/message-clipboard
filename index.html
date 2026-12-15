@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Message Clipboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1220;color:#eef0ff}
+header{padding:22px 18px 10px;max-width:900px;margin:auto}h1{margin:0;font-size:28px}.sub{color:#aab0d6;margin-top:6px}
+main{max-width:900px;margin:auto;padding:14px 18px 40px}
+.card{background:#191d33;border:1px solid #2a3054;border-radius:16px;padding:16px;margin-bottom:14px}
+input,textarea{width:100%;background:#10142a;color:#fff;border:1px solid #343b68;border-radius:12px;padding:12px;font-size:16px;margin-bottom:10px}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:#6c5cff;color:white}.ghost{background:#262c4d;color:#dfe3ff}.danger{background:#3a2030;color:#ff9db4}
+.row{display:flex;gap:10px;flex-wrap:wrap}.grow{flex:1}
+.item h3{margin:0 0 8px;font-size:18px}.item p{white-space:pre-wrap;word-break:break-word;color:#d7dbf5;line-height:1.55;margin:0 0 14px}
+.copy{background:#00b894;color:white;min-width:130px}.copied{background:#f1c40f;color:#111}
+.small{font-size:13px;color:#9aa1c7}.empty{text-align:center;color:#9aa1c7;padding:28px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:#00b894;color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;transition:.25s;z-index:9}
+.toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header><h1>📋 My Message Clipboard</h1><div class="sub">Message save করে রাখো, দরকার হলে Copy button-এ click করলেই copy হয়ে যাবে।</div></header>
+<main>
+<section class="card">
+<input id="title" placeholder="Title (যেমন: TikTok Package)">
+<textarea id="message" placeholder="এখানে তোমার message লিখো বা paste করো..."></textarea>
+<div class="row"><button class="primary grow" id="saveBtn">Save Message</button><button class="ghost" id="clearBtn">Clear</button></div>
+<p class="small">Message গুলো এই browser-এই save থাকে। অন্য phone/browser-এ দেখা যাবে না।</p>
+</section>
+<input id="search" placeholder="🔎 Search message...">
+<div id="list"></div>
+</main>
+<div class="toast" id="toast">Copied ✅</div>
+<script>
+const KEY='my-message-clipboard-v1';
+let items=JSON.parse(localStorage.getItem(KEY)||'[]');
+let editId=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(items))}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ const shown=items.filter(x=>!q||x.title.toLowerCase().includes(q)||x.message.toLowerCase().includes(q));
+ $('list').innerHTML=shown.length?shown.map(x=>`<article class="card item">
+ <h3>${x.pinned?'📌 ':''}${esc(x.title||'Untitled')}</h3><p>${esc(x.message)}</p>
+ <div class="row">
+ <button class="copy" onclick="copyItem('${x.id}',this)">📋 Copy</button>
+ <button class="ghost" onclick="togglePin('${x.id}')">${x.pinned?'Unpin':'Pin'}</button>
+ <button class="ghost" onclick="editItem('${x.id}')">Edit</button>
+ <button class="danger" onclick="deleteItem('${x.id}')">Delete</button>
+ </div></article>`).join(''):'<div class="card empty">কোনো message নেই। উপরে প্রথম message save করো।</div>';
+}
+async function copyText(text,btn){
+ try{await navigator.clipboard.writeText(text)}
+ catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+ if(btn){const old=btn.textContent;btn.textContent='✅ Copied';btn.classList.add('copied');setTimeout(()=>{btn.textContent=old;btn.classList.remove('copied')},1400)}
+ $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1400);
+}
+function copyItem(id,btn){const x=items.find(i=>i.id===id);if(x)copyText(x.message,btn)}
+function togglePin(id){const x=items.find(i=>i.id===id);x.pinned=!x.pinned;items.sort((a,b)=>(b.pinned-a.pinned)||(b.created-a.created));save();render()}
+function editItem(id){const x=items.find(i=>i.id===id);editId=id;$('title').value=x.title;$('message').value=x.message;$('saveBtn').textContent='Update Message';window.scrollTo({top:0,behavior:'smooth'})}
+function deleteItem(id){if(!confirm('এই message delete করবে?'))return;items=items.filter(i=>i.id!==id);save();render()}
+$('saveBtn').onclick=()=>{
+ const title=$('title').value.trim(),message=$('message').value.trim();
+ if(!message){alert('আগে message লিখো');return}
+ if(editId){const x=items.find(i=>i.id===editId);x.title=title;x.message=message;editId=null;$('saveBtn').textContent='Save Message'}
+ else items.unshift({id:Date.now().toString(),title,message,pinned:false,created:Date.now()});
+ $('title').value='';$('message').value='';save();render();
+};
+$('clearBtn').onclick=()=>{$('title').value='';$('message').value='';editId=null;$('saveBtn').textContent='Save Message'};
+$('search').oninput=render;
+render();
+</script>
+</body>
+</html>
